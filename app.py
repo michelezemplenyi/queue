@@ -115,6 +115,36 @@ def read_preview_rows(
                 developer_series.str.casefold() == developer_exact.casefold()
             ]
 
+    project_complete_column = "Project Complete (Y/N/W)"
+    project_complete_counts = {"Y": 0, "N": 0, "W": 0}
+    if project_complete_column in dataframe.columns:
+        project_complete_series = (
+            dataframe[project_complete_column]
+            .fillna("")
+            .astype(str)
+            .str.strip()
+            .str.upper()
+            .str.extract(r"^([YNW])", expand=False)
+        )
+        counts = project_complete_series.value_counts()
+        for key in project_complete_counts:
+            project_complete_counts[key] = int(counts.get(key, 0))
+
+    top_developers: list[dict[str, int | str]] = []
+    if developer_column in dataframe.columns:
+        top_developer_counts = (
+            dataframe[developer_column]
+            .fillna("")
+            .astype(str)
+            .str.strip()
+        )
+        top_developer_counts = top_developer_counts[top_developer_counts != ""]
+        counts = top_developer_counts.value_counts().head(10)
+        top_developers = [
+            {"developer": str(name), "applications": int(count)}
+            for name, count in counts.items()
+        ]
+
     total_rows = int(len(dataframe.index))
     page = max(1, int(page))
     page_size = max(1, int(page_size))
@@ -138,6 +168,10 @@ def read_preview_rows(
             "page_size": page_size,
             "total_rows": total_rows,
             "total_pages": total_pages,
+        },
+        "summary": {
+            "project_complete_counts": project_complete_counts,
+            "top_developers": top_developers,
         },
         "filter": {
             "start_date_min_year": int(min_start_year),

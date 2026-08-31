@@ -9,12 +9,16 @@ const developerSuggestionsEl = document.getElementById("developer-suggestions");
 const prevPageBtn = document.getElementById("prev-page");
 const nextPageBtn = document.getElementById("next-page");
 const pageInfoEl = document.getElementById("page-info");
+const projectCompleteChartEl = document.getElementById("project-complete-chart");
+const topDevelopersChartEl = document.getElementById("top-developers-chart");
 
 let isYearSelectorInitialized = false;
 let developerInputDebounceId;
 let currentDeveloperSuggestions = [];
 let currentPage = 1;
 const pageSize = 20;
+let projectCompleteChart;
+let topDevelopersChart;
 
 function renderTable(columns, rows) {
   thead.innerHTML = "";
@@ -53,6 +57,124 @@ function updatePaginationControls(pagination) {
   nextPageBtn.disabled = page >= totalPages;
 }
 
+function renderProjectCompleteChart(summary) {
+  if (!projectCompleteChartEl || typeof window.Chart !== "function") {
+    return;
+  }
+
+  const counts = summary?.project_complete_counts ?? { Y: 0, N: 0, W: 0 };
+  const labels = ["Y", "N", "W"];
+  const values = labels.map((label) => Number(counts[label] ?? 0));
+
+  if (projectCompleteChart) {
+    projectCompleteChart.data.datasets[0].data = values;
+    projectCompleteChart.update();
+    return;
+  }
+
+  projectCompleteChart = new window.Chart(projectCompleteChartEl, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "# of Applications",
+          data: values,
+          backgroundColor: ["#1f6feb", "#f59e0b", "#8b5cf6"],
+          borderWidth: 0,
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: false,
+        },
+      },
+      scales: {
+        x: {
+          title: {
+            display: true,
+            text: "Project Complete (Y/N/W)",
+          },
+        },
+        y: {
+          beginAtZero: true,
+          ticks: {
+            precision: 0,
+          },
+          title: {
+            display: true,
+            text: "# of Applications",
+          },
+        },
+      },
+    },
+  });
+}
+
+function renderTopDevelopersChart(summary) {
+  if (!topDevelopersChartEl || typeof window.Chart !== "function") {
+    return;
+  }
+
+  const topDevelopers = summary?.top_developers ?? [];
+  const labels = topDevelopers.map((item) => item.developer ?? "");
+  const values = topDevelopers.map((item) => Number(item.applications ?? 0));
+
+  if (topDevelopersChart) {
+    topDevelopersChart.data.labels = labels;
+    topDevelopersChart.data.datasets[0].data = values;
+    topDevelopersChart.update();
+    return;
+  }
+
+  topDevelopersChart = new window.Chart(topDevelopersChartEl, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "# of Applications",
+          data: values,
+          backgroundColor: "#18e98e",
+          borderWidth: 0,
+        },
+      ],
+    },
+    options: {
+      indexAxis: "y",
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: false,
+        },
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          ticks: {
+            precision: 0,
+          },
+          title: {
+            display: true,
+            text: "# of Applications",
+          },
+        },
+        y: {
+          title: {
+            display: true,
+            text: "Developer",
+          },
+        },
+      },
+    },
+  });
+}
+
 async function loadQueuePreview() {
   const selectedYear = Number.parseInt(startYearFilterEl.value, 10);
   const minStartYear = Number.isNaN(selectedYear) ? 2022 : selectedYear;
@@ -83,6 +205,8 @@ async function loadQueuePreview() {
 
     const data = await response.json();
     renderTable(data.columns, data.rows);
+    renderProjectCompleteChart(data.summary);
+    renderTopDevelopersChart(data.summary);
     currentPage = data.pagination?.page ?? currentPage;
     updatePaginationControls(data.pagination);
     currentDeveloperSuggestions = data.filter?.developer_suggestions ?? [];
