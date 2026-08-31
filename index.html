@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>New York Interconnection Queue - June 2026</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="page-header">
+      <h1>New York Interconnection Queue - June 2026</h1>
+      <p>
+        Monthly publicly available solar and storage interconnection queue data
+        for New York State utilities.
+      </p>
+    </header>
+
+    <main>
+      <section class="table-card">
+        <div class="table-header-row">
+          <h2>First 10 Rows</h2>
+          <span id="source-file" class="source-file"></span>
+        </div>
+        <div id="status" class="status">Loading queue preview...</div>
+        <div class="table-wrap">
+          <table id="queue-table" aria-label="Interconnection queue preview">
+            <thead></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+
+    <script src="script.js" defer></script>
+  </body>
+</html>
