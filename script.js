@@ -4,8 +4,12 @@ const table = document.getElementById("queue-table");
 const thead = table.querySelector("thead");
 const tbody = table.querySelector("tbody");
 const startYearFilterEl = document.getElementById("start-year-filter");
+const developerFilterEl = document.getElementById("developer-filter");
+const developerSuggestionsEl = document.getElementById("developer-suggestions");
 
 let isYearSelectorInitialized = false;
+let developerInputDebounceId;
+let currentDeveloperSuggestions = [];
 
 function renderTable(columns, rows) {
   thead.innerHTML = "";
@@ -38,17 +42,38 @@ function renderTable(columns, rows) {
 async function loadQueuePreview() {
   const selectedYear = Number.parseInt(startYearFilterEl.value, 10);
   const minStartYear = Number.isNaN(selectedYear) ? 2022 : selectedYear;
+  const developerQuery = developerFilterEl.value.trim();
+  const exactDeveloperMatch = currentDeveloperSuggestions.find(
+    (name) => name.toLowerCase() === developerQuery.toLowerCase(),
+  );
+
+  const searchParams = new URLSearchParams({
+    min_start_year: String(minStartYear),
+  });
+
+  if (developerQuery) {
+    searchParams.set("developer_query", developerQuery);
+  }
+
+  if (exactDeveloperMatch) {
+    searchParams.set("developer", exactDeveloperMatch);
+  }
 
   try {
-    const response = await fetch(
-      `/api/queue-preview?min_start_year=${encodeURIComponent(minStartYear)}`,
-    );
+    const response = await fetch(`/api/queue-preview?${searchParams.toString()}`);
     if (!response.ok) {
       throw new Error(`Request failed: ${response.status}`);
     }
 
     const data = await response.json();
     renderTable(data.columns, data.rows);
+    currentDeveloperSuggestions = data.filter?.developer_suggestions ?? [];
+    developerSuggestionsEl.innerHTML = "";
+    currentDeveloperSuggestions.forEach((developerName) => {
+      const option = document.createElement("option");
+      option.value = developerName;
+      developerSuggestionsEl.appendChild(option);
+    });
 
     if (!isYearSelectorInitialized) {
       const years = [...(data.filter?.available_start_years ?? [])].sort((a, b) => b - a);
@@ -74,7 +99,11 @@ async function loadQueuePreview() {
     }
 
     sourceFileEl.textContent = `Source: ${data.source_file}`;
-    statusEl.textContent = `Showing ${data.rows.length} of ${data.filter?.filtered_row_count ?? data.rows.length} rows (Start Date year ≥ ${data.filter?.start_date_min_year ?? minStartYear}).`;
+    const yearInfo = `Start Date year ≥ ${data.filter?.start_date_min_year ?? minStartYear}`;
+    const developerInfo = data.filter?.developer_query
+      ? `, Developer contains "${data.filter.developer_query}"`
+      : "";
+    statusEl.textContent = `Showing ${data.rows.length} of ${data.filter?.filtered_row_count ?? data.rows.length} rows (${yearInfo}${developerInfo}).`;
     statusEl.classList.remove("error");
   } catch (error) {
     statusEl.textContent = `Could not load data preview. ${error.message}`;
@@ -83,6 +112,17 @@ async function loadQueuePreview() {
 }
 
 startYearFilterEl.addEventListener("change", () => {
+  loadQueuePreview();
+});
+
+developerFilterEl.addEventListener("input", () => {
+  window.clearTimeout(developerInputDebounceId);
+  developerInputDebounceId = window.setTimeout(() => {
+    loadQueuePreview();
+  }, 200);
+});
+
+developerFilterEl.addEventListener("change", () => {
   loadQueuePreview();
 });
 

@@ -18,12 +18,24 @@
     <main>
       <section class="table-card">
         <div class="table-header-row">
-          <h2>First 10 Rows</h2>
+          <h2>Select filtering criteria</h2>
           <span id="source-file" class="source-file"></span>
         </div>
         <div class="filter-row">
           <label for="start-year-filter">Minimum Start Date Year:</label>
           <select id="start-year-filter" aria-label="Minimum Start Date Year"></select>
+        </div>
+        <div class="filter-row developer-filter-row">
+          <label for="developer-filter">Developer:</label>
+          <input
+            id="developer-filter"
+            type="text"
+            list="developer-suggestions"
+            placeholder="Type to filter developers..."
+            autocomplete="off"
+            aria-label="Developer filter"
+          />
+          <datalist id="developer-suggestions"></datalist>
         </div>
         <div id="status" class="status">Loading queue preview...</div>
         <div class="table-wrap">

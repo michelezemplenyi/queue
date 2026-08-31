@@ -21,7 +21,12 @@ def find_csv_file() -> Path:
     return csv_files[0]
 
 
-def read_preview_rows(limit: int = 10, min_start_year: int = 2022) -> dict:
+def read_preview_rows(
+    limit: int = 10,
+    min_start_year: int = 2022,
+    developer_query: str = "",
+    developer_exact: str = "",
+) -> dict:
     csv_path = find_csv_file()
     # Read with pandas, then explicitly use row 3 (index 2) as header.
     raw = pd.read_csv(
@@ -50,7 +55,15 @@ def read_preview_rows(limit: int = 10, min_start_year: int = 2022) -> dict:
     )
     dataframe = dataframe[dataframe.ne("").any(axis=1)]
 
+    # Defensive: if a repeated header row appears in data, remove it.
+    if not dataframe.empty:
+        first_row = dataframe.iloc[0].astype(str)
+        repeated_header_matches = int((first_row.values == header.values).sum())
+        if repeated_header_matches >= max(3, len(header) // 2):
+            dataframe = dataframe.iloc[1:]
+
     start_date_column = "Start Date"
+    developer_column = "Developer"
     if start_date_column in dataframe.columns:
         cleaned_start_dates = dataframe[start_date_column].replace("", pd.NA)
         try:
@@ -77,12 +90,29 @@ def read_preview_rows(limit: int = 10, min_start_year: int = 2022) -> dict:
     else:
         available_start_years = []
 
-    # Defensive: if a repeated header row appears in data, remove it.
-    if not dataframe.empty:
-        first_row = dataframe.iloc[0].astype(str)
-        repeated_header_matches = int((first_row.values == header.values).sum())
-        if repeated_header_matches >= max(3, len(header) // 2):
-            dataframe = dataframe.iloc[1:]
+    developer_query = (developer_query or "").strip()
+    developer_exact = (developer_exact or "").strip()
+    developer_suggestions: list[str] = []
+
+    if developer_column in dataframe.columns:
+        developer_series = dataframe[developer_column].fillna("").astype(str).str.strip()
+        unique_developers = sorted({name for name in developer_series.tolist() if name})
+
+        if developer_query:
+            developer_query_lower = developer_query.lower()
+            developer_suggestions = [
+                name for name in unique_developers if developer_query_lower in name.lower()
+            ][:20]
+
+            dataframe = dataframe[
+                developer_series.str.contains(developer_query, case=False, regex=False)
+            ]
+
+        if developer_exact:
+            developer_series = dataframe[developer_column].fillna("").astype(str).str.strip()
+            dataframe = dataframe[
+                developer_series.str.casefold() == developer_exact.casefold()
+            ]
 
     preview = dataframe.head(limit).fillna("")
     columns = [str(column) for column in dataframe.columns.tolist()]
@@ -96,6 +126,9 @@ def read_preview_rows(limit: int = 10, min_start_year: int = 2022) -> dict:
             "start_date_min_year": int(min_start_year),
             "available_start_years": available_start_years,
             "filtered_row_count": int(len(dataframe.index)),
+            "developer_query": developer_query,
+            "developer_selected": developer_exact,
+            "developer_suggestions": developer_suggestions,
         },
     }
 
@@ -114,7 +147,20 @@ class QueueHandler(SimpleHTTPRequestHandler):
                     except ValueError:
                         min_start_year = 2022
 
-                preview = read_preview_rows(limit=10, min_start_year=min_start_year)
+                developer_query = ""
+                if "developer_query" in query and query["developer_query"]:
+                    developer_query = query["developer_query"][0]
+
+                developer_exact = ""
+                if "developer" in query and query["developer"]:
+                    developer_exact = query["developer"][0]
+
+                preview = read_preview_rows(
+                    limit=10,
+                    min_start_year=min_start_year,
+                    developer_query=developer_query,
+                    developer_exact=developer_exact,
+                )
                 body = json.dumps(preview).encode("utf-8")
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "application/json; charset=utf-8")

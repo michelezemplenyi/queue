@@ -92,6 +92,20 @@ main {
   color: var(--text);
 }
 
+.developer-filter-row {
+  padding-top: 0;
+}
+
+.developer-filter-row input {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.92rem;
+  background: #fff;
+  color: var(--text);
+  min-width: min(520px, 100%);
+}
+
 .status {
   padding: 0 1rem 0.75rem;
   color: var(--muted);
