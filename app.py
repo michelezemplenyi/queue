@@ -22,7 +22,8 @@ def find_csv_file() -> Path:
 
 
 def read_preview_rows(
-    limit: int = 10,
+    page: int = 1,
+    page_size: int = 20,
     min_start_year: int = 2022,
     developer_query: str = "",
     developer_exact: str = "",
@@ -114,7 +115,17 @@ def read_preview_rows(
                 developer_series.str.casefold() == developer_exact.casefold()
             ]
 
-    preview = dataframe.head(limit).fillna("")
+    total_rows = int(len(dataframe.index))
+    page = max(1, int(page))
+    page_size = max(1, int(page_size))
+    total_pages = max(1, (total_rows + page_size - 1) // page_size)
+    if page > total_pages:
+        page = total_pages
+
+    start_index = (page - 1) * page_size
+    end_index = start_index + page_size
+
+    preview = dataframe.iloc[start_index:end_index].fillna("")
     columns = [str(column) for column in dataframe.columns.tolist()]
     rows = preview.to_dict(orient="records")
 
@@ -122,10 +133,16 @@ def read_preview_rows(
         "source_file": csv_path.name,
         "columns": columns,
         "rows": rows,
+        "pagination": {
+            "page": page,
+            "page_size": page_size,
+            "total_rows": total_rows,
+            "total_pages": total_pages,
+        },
         "filter": {
             "start_date_min_year": int(min_start_year),
             "available_start_years": available_start_years,
-            "filtered_row_count": int(len(dataframe.index)),
+            "filtered_row_count": total_rows,
             "developer_query": developer_query,
             "developer_selected": developer_exact,
             "developer_suggestions": developer_suggestions,
@@ -155,8 +172,23 @@ class QueueHandler(SimpleHTTPRequestHandler):
                 if "developer" in query and query["developer"]:
                     developer_exact = query["developer"][0]
 
+                page = 1
+                if "page" in query and query["page"]:
+                    try:
+                        page = int(query["page"][0])
+                    except ValueError:
+                        page = 1
+
+                page_size = 20
+                if "page_size" in query and query["page_size"]:
+                    try:
+                        page_size = int(query["page_size"][0])
+                    except ValueError:
+                        page_size = 20
+
                 preview = read_preview_rows(
-                    limit=10,
+                    page=page,
+                    page_size=page_size,
                     min_start_year=min_start_year,
                     developer_query=developer_query,
                     developer_exact=developer_exact,

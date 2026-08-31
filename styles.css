@@ -116,6 +116,33 @@ main {
   border-top: 1px solid var(--line);
 }
 
+.pagination-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  padding: 0.75rem 1rem 1rem;
+}
+
+.pagination-row button {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.35rem 0.7rem;
+  background: #fff;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.pagination-row button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.pagination-row span {
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
 table {
   border-collapse: collapse;
   min-width: 100%;
