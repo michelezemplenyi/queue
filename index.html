@@ -25,6 +25,28 @@
           <label for="start-year-filter">Minimum Start Date Year:</label>
           <select id="start-year-filter" aria-label="Minimum Start Date Year"></select>
         </div>
+        <div class="filter-row">
+          <label for="min-pv-ess-filter">PV+ESS (kWAC) Range:</label>
+          <input
+            id="min-pv-ess-filter"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="1"
+            value="50"
+            aria-label="Minimum PV+ESS kWAC"
+          />
+          <span>to</span>
+          <input
+            id="max-pv-ess-filter"
+            type="number"
+            inputmode="decimal"
+            min="0"
+            step="1"
+            value="5000"
+            aria-label="Maximum PV+ESS kWAC"
+          />
+        </div>
         <div class="filter-row developer-filter-row">
           <label for="developer-filter">Developer:</label>
           <input

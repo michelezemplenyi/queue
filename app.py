@@ -25,6 +25,8 @@ def read_preview_rows(
     page: int = 1,
     page_size: int = 20,
     min_start_year: int = 2022,
+    min_pv_ess_kwac: float = 50,
+    max_pv_ess_kwac: float = 5000,
     developer_query: str = "",
     developer_exact: str = "",
 ) -> dict:
@@ -62,6 +64,39 @@ def read_preview_rows(
         repeated_header_matches = int((first_row.values == header.values).sum())
         if repeated_header_matches >= max(3, len(header) // 2):
             dataframe = dataframe.iloc[1:]
+
+    pv_column = "PV (kWAC)"
+    ess_column = "ESS (kWAC)"
+    pv_ess_column = "PV+ESS (kWAC)"
+    if pv_column in dataframe.columns and ess_column in dataframe.columns:
+        pv_values = pd.to_numeric(
+            dataframe[pv_column].astype(str).str.replace(",", "", regex=False).str.strip(),
+            errors="coerce",
+        )
+        ess_values = pd.to_numeric(
+            dataframe[ess_column].astype(str).str.replace(",", "", regex=False).str.strip(),
+            errors="coerce",
+        )
+        pv_ess_values = pv_values.fillna(0) + ess_values.fillna(0)
+        formatted_pv_ess = pv_ess_values.map(
+            lambda value: str(int(value)) if float(value).is_integer() else f"{value:.2f}".rstrip("0").rstrip(".")
+        )
+
+        insert_at = dataframe.columns.get_loc(ess_column) + 1
+        if pv_ess_column in dataframe.columns:
+            dataframe[pv_ess_column] = formatted_pv_ess
+        else:
+            dataframe.insert(insert_at, pv_ess_column, formatted_pv_ess)
+
+        if max_pv_ess_kwac < min_pv_ess_kwac:
+            min_pv_ess_kwac, max_pv_ess_kwac = max_pv_ess_kwac, min_pv_ess_kwac
+
+        dataframe["_pv_ess_numeric"] = pv_ess_values
+        dataframe = dataframe[
+            (dataframe["_pv_ess_numeric"] >= float(min_pv_ess_kwac))
+            & (dataframe["_pv_ess_numeric"] <= float(max_pv_ess_kwac))
+        ]
+        dataframe = dataframe.drop(columns=["_pv_ess_numeric"])
 
     start_date_column = "Start Date"
     developer_column = "Developer"
@@ -175,6 +210,8 @@ def read_preview_rows(
         },
         "filter": {
             "start_date_min_year": int(min_start_year),
+            "pv_ess_min_kwac": float(min_pv_ess_kwac),
+            "pv_ess_max_kwac": float(max_pv_ess_kwac),
             "available_start_years": available_start_years,
             "filtered_row_count": total_rows,
             "developer_query": developer_query,
@@ -220,10 +257,26 @@ class QueueHandler(SimpleHTTPRequestHandler):
                     except ValueError:
                         page_size = 20
 
+                min_pv_ess_kwac = 50.0
+                if "min_pv_ess_kwac" in query and query["min_pv_ess_kwac"]:
+                    try:
+                        min_pv_ess_kwac = float(query["min_pv_ess_kwac"][0])
+                    except ValueError:
+                        min_pv_ess_kwac = 50.0
+
+                max_pv_ess_kwac = 5000.0
+                if "max_pv_ess_kwac" in query and query["max_pv_ess_kwac"]:
+                    try:
+                        max_pv_ess_kwac = float(query["max_pv_ess_kwac"][0])
+                    except ValueError:
+                        max_pv_ess_kwac = 5000.0
+
                 preview = read_preview_rows(
                     page=page,
                     page_size=page_size,
                     min_start_year=min_start_year,
+                    min_pv_ess_kwac=min_pv_ess_kwac,
+                    max_pv_ess_kwac=max_pv_ess_kwac,
                     developer_query=developer_query,
                     developer_exact=developer_exact,
                 )

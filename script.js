@@ -4,6 +4,8 @@ const table = document.getElementById("queue-table");
 const thead = table.querySelector("thead");
 const tbody = table.querySelector("tbody");
 const startYearFilterEl = document.getElementById("start-year-filter");
+const minPvEssFilterEl = document.getElementById("min-pv-ess-filter");
+const maxPvEssFilterEl = document.getElementById("max-pv-ess-filter");
 const developerFilterEl = document.getElementById("developer-filter");
 const developerSuggestionsEl = document.getElementById("developer-suggestions");
 const prevPageBtn = document.getElementById("prev-page");
@@ -14,6 +16,7 @@ const topDevelopersChartEl = document.getElementById("top-developers-chart");
 
 let isYearSelectorInitialized = false;
 let developerInputDebounceId;
+let pvEssInputDebounceId;
 let currentDeveloperSuggestions = [];
 let currentPage = 1;
 const pageSize = 20;
@@ -178,6 +181,15 @@ function renderTopDevelopersChart(summary) {
 async function loadQueuePreview() {
   const selectedYear = Number.parseInt(startYearFilterEl.value, 10);
   const minStartYear = Number.isNaN(selectedYear) ? 2022 : selectedYear;
+  const parsedMinPvEss = Number.parseFloat(minPvEssFilterEl.value);
+  const parsedMaxPvEss = Number.parseFloat(maxPvEssFilterEl.value);
+  let minPvEssKwac = Number.isNaN(parsedMinPvEss) ? 50 : parsedMinPvEss;
+  let maxPvEssKwac = Number.isNaN(parsedMaxPvEss) ? 5000 : parsedMaxPvEss;
+  if (maxPvEssKwac < minPvEssKwac) {
+    const temp = minPvEssKwac;
+    minPvEssKwac = maxPvEssKwac;
+    maxPvEssKwac = temp;
+  }
   const developerQuery = developerFilterEl.value.trim();
   const exactDeveloperMatch = currentDeveloperSuggestions.find(
     (name) => name.toLowerCase() === developerQuery.toLowerCase(),
@@ -185,6 +197,8 @@ async function loadQueuePreview() {
 
   const searchParams = new URLSearchParams({
     min_start_year: String(minStartYear),
+    min_pv_ess_kwac: String(minPvEssKwac),
+    max_pv_ess_kwac: String(maxPvEssKwac),
     page: String(currentPage),
     page_size: String(pageSize),
   });
@@ -240,15 +254,19 @@ async function loadQueuePreview() {
       isYearSelectorInitialized = true;
     }
 
+    minPvEssFilterEl.value = String(data.filter?.pv_ess_min_kwac ?? minPvEssKwac);
+    maxPvEssFilterEl.value = String(data.filter?.pv_ess_max_kwac ?? maxPvEssKwac);
+
     sourceFileEl.textContent = `Source: ${data.source_file}`;
     const yearInfo = `Start Date year ≥ ${data.filter?.start_date_min_year ?? minStartYear}`;
+    const pvEssInfo = `, PV+ESS between ${data.filter?.pv_ess_min_kwac ?? minPvEssKwac}-${data.filter?.pv_ess_max_kwac ?? maxPvEssKwac} kWAC`;
     const developerInfo = data.filter?.developer_query
       ? `, Developer contains "${data.filter.developer_query}"`
       : "";
     const totalRows = data.pagination?.total_rows ?? data.filter?.filtered_row_count ?? data.rows.length;
     const startRow = totalRows === 0 ? 0 : (currentPage - 1) * pageSize + 1;
     const endRow = Math.min(currentPage * pageSize, totalRows);
-    statusEl.textContent = `Showing rows ${startRow}-${endRow} of ${totalRows} (${yearInfo}${developerInfo}).`;
+    statusEl.textContent = `Showing rows ${startRow}-${endRow} of ${totalRows} (${yearInfo}${pvEssInfo}${developerInfo}).`;
     statusEl.classList.remove("error");
   } catch (error) {
     statusEl.textContent = `Could not load data preview. ${error.message}`;
@@ -257,6 +275,32 @@ async function loadQueuePreview() {
 }
 
 startYearFilterEl.addEventListener("change", () => {
+  currentPage = 1;
+  loadQueuePreview();
+});
+
+minPvEssFilterEl.addEventListener("input", () => {
+  window.clearTimeout(pvEssInputDebounceId);
+  pvEssInputDebounceId = window.setTimeout(() => {
+    currentPage = 1;
+    loadQueuePreview();
+  }, 250);
+});
+
+maxPvEssFilterEl.addEventListener("input", () => {
+  window.clearTimeout(pvEssInputDebounceId);
+  pvEssInputDebounceId = window.setTimeout(() => {
+    currentPage = 1;
+    loadQueuePreview();
+  }, 250);
+});
+
+minPvEssFilterEl.addEventListener("change", () => {
+  currentPage = 1;
+  loadQueuePreview();
+});
+
+maxPvEssFilterEl.addEventListener("change", () => {
   currentPage = 1;
   loadQueuePreview();
 });
