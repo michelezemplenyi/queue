@@ -60,9 +60,19 @@
           <datalist id="developer-suggestions"></datalist>
         </div>
         <section class="summary-section" aria-label="Project completion summary">
-          <h3>Project Complete (Y/N/W) Summary</h3>
-          <div class="chart-wrap">
-            <canvas id="project-complete-chart" aria-label="Project complete summary bar chart"></canvas>
+          <div class="summary-grid">
+            <div class="summary-tile">
+              <h3>Project Complete (Y/N/W) Summary</h3>
+              <div class="chart-wrap">
+                <canvas id="project-complete-chart" aria-label="Project complete summary bar chart"></canvas>
+              </div>
+            </div>
+            <div class="summary-tile">
+              <h3>CESIR Study Cost by Completion Status</h3>
+              <div class="chart-wrap">
+                <canvas id="cesir-cost-boxplot-chart" aria-label="CESIR study cost box and whisker chart"></canvas>
+              </div>
+            </div>
           </div>
           <h3>Top 10 Developers by # of Applications</h3>
           <div class="chart-wrap chart-wrap-horizontal">
@@ -89,6 +99,7 @@
     </main>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/@sgratzl/chartjs-chart-boxplot@4.4.4/build/index.umd.min.js" defer></script>
     <script src="script.js" defer></script>
   </body>
 </html>

@@ -14,6 +14,7 @@ const pageInfoEl = document.getElementById("page-info");
 const projectCompleteChartEl = document.getElementById("project-complete-chart");
 const topDevelopersChartEl = document.getElementById("top-developers-chart");
 const pvEssScatterChartEl = document.getElementById("pv-ess-scatter-chart");
+const cesirCostBoxplotChartEl = document.getElementById("cesir-cost-boxplot-chart");
 
 let isYearSelectorInitialized = false;
 let developerInputDebounceId;
@@ -24,6 +25,7 @@ const pageSize = 20;
 let projectCompleteChart;
 let topDevelopersChart;
 let pvEssScatterChart;
+let cesirCostBoxplotChart;
 
 function renderTable(columns, rows) {
   thead.innerHTML = "";
@@ -113,6 +115,72 @@ function renderProjectCompleteChart(summary) {
           title: {
             display: true,
             text: "# of Applications",
+          },
+        },
+      },
+    },
+  });
+}
+
+function renderCesirCostBoxplotChart(summary) {
+  if (!cesirCostBoxplotChartEl || typeof window.Chart !== "function") {
+    return;
+  }
+
+  const labels = summary?.cesir_cost_boxplot?.labels ?? ["Y", "N", "W"];
+  const boxes = summary?.cesir_cost_boxplot?.boxes ?? [
+    { min: 0, q1: 0, median: 0, q3: 0, max: 0 },
+    { min: 0, q1: 0, median: 0, q3: 0, max: 0 },
+    { min: 0, q1: 0, median: 0, q3: 0, max: 0 },
+  ];
+
+  if (cesirCostBoxplotChart) {
+    cesirCostBoxplotChart.data.labels = labels;
+    cesirCostBoxplotChart.data.datasets[0].data = boxes;
+    cesirCostBoxplotChart.update();
+    return;
+  }
+
+  cesirCostBoxplotChart = new window.Chart(cesirCostBoxplotChartEl, {
+    type: "boxplot",
+    data: {
+      labels,
+      datasets: [
+        {
+          label: "CESIR Study cost paid by applicant",
+          data: boxes,
+          backgroundColor: "rgba(24, 233, 142, 0.45)",
+          borderColor: "#10b981",
+          borderWidth: 1.5,
+          outlierColor: "#f59e0b",
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: false,
+        },
+      },
+      scales: {
+        x: {
+          title: {
+            display: true,
+            text: "Project Complete (Y/N/W)",
+          },
+        },
+        y: {
+          beginAtZero: true,
+          title: {
+            display: true,
+            text: "CESIR Study cost paid by applicant ($)",
+          },
+          ticks: {
+            callback(value) {
+              return `$${Number(value).toLocaleString()}`;
+            },
           },
         },
       },
@@ -276,6 +344,7 @@ async function loadQueuePreview() {
     const data = await response.json();
     renderTable(data.columns, data.rows);
     renderProjectCompleteChart(data.summary);
+    renderCesirCostBoxplotChart(data.summary);
     renderTopDevelopersChart(data.summary);
     renderPvEssScatterChart(data.summary);
     currentPage = data.pagination?.page ?? currentPage;

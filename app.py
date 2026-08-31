@@ -14,6 +14,26 @@ HOST = "127.0.0.1"
 PORT = 8000
 
 
+def build_box_stats(values: pd.Series) -> dict[str, float]:
+    if values.empty:
+        return {
+            "min": 0.0,
+            "q1": 0.0,
+            "median": 0.0,
+            "q3": 0.0,
+            "max": 0.0,
+        }
+
+    numeric_values = values.astype(float)
+    return {
+        "min": float(numeric_values.min()),
+        "q1": float(numeric_values.quantile(0.25)),
+        "median": float(numeric_values.quantile(0.50)),
+        "q3": float(numeric_values.quantile(0.75)),
+        "max": float(numeric_values.max()),
+    }
+
+
 def find_csv_file() -> Path:
     csv_files = sorted(DATA_DIR.glob("*.csv"))
     if not csv_files:
@@ -180,6 +200,38 @@ def read_preview_rows(
             for name, count in counts.items()
         ]
 
+    cesir_cost_boxplot = {
+        "labels": ["Y", "N", "W"],
+        "boxes": [
+            {"min": 0.0, "q1": 0.0, "median": 0.0, "q3": 0.0, "max": 0.0},
+            {"min": 0.0, "q1": 0.0, "median": 0.0, "q3": 0.0, "max": 0.0},
+            {"min": 0.0, "q1": 0.0, "median": 0.0, "q3": 0.0, "max": 0.0},
+        ],
+    }
+    cesir_cost_column = "CESIR Study cost paid by applicant"
+    if project_complete_column in dataframe.columns and cesir_cost_column in dataframe.columns:
+        completion_series = (
+            dataframe[project_complete_column]
+            .fillna("")
+            .astype(str)
+            .str.strip()
+            .str.upper()
+            .str.extract(r"^([YNW])", expand=False)
+        )
+        cesir_cost_series = pd.to_numeric(
+            dataframe[cesir_cost_column]
+            .fillna("")
+            .astype(str)
+            .str.strip()
+            .str.replace(r"[^0-9.\-]", "", regex=True),
+            errors="coerce",
+        ).fillna(0.0)
+
+        cesir_cost_boxplot["boxes"] = [
+            build_box_stats(cesir_cost_series[completion_series == category])
+            for category in cesir_cost_boxplot["labels"]
+        ]
+
     pv_vs_ess_points: list[dict[str, float]] = []
     if pv_column in dataframe.columns and ess_column in dataframe.columns:
         pv_series = pd.to_numeric(
@@ -223,6 +275,7 @@ def read_preview_rows(
             "project_complete_counts": project_complete_counts,
             "top_developers": top_developers,
             "pv_vs_ess_points": pv_vs_ess_points,
+            "cesir_cost_boxplot": cesir_cost_boxplot,
         },
         "filter": {
             "start_date_min_year": int(min_start_year),
