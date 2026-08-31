@@ -180,6 +180,21 @@ def read_preview_rows(
             for name, count in counts.items()
         ]
 
+    pv_vs_ess_points: list[dict[str, float]] = []
+    if pv_column in dataframe.columns and ess_column in dataframe.columns:
+        pv_series = pd.to_numeric(
+            dataframe[pv_column].astype(str).str.replace(",", "", regex=False).str.strip(),
+            errors="coerce",
+        ).fillna(0)
+        ess_series = pd.to_numeric(
+            dataframe[ess_column].astype(str).str.replace(",", "", regex=False).str.strip(),
+            errors="coerce",
+        ).fillna(0)
+        pv_vs_ess_points = [
+            {"x": float(pv), "y": float(ess)}
+            for pv, ess in zip(pv_series.tolist(), ess_series.tolist())
+        ]
+
     total_rows = int(len(dataframe.index))
     page = max(1, int(page))
     page_size = max(1, int(page_size))
@@ -207,6 +222,7 @@ def read_preview_rows(
         "summary": {
             "project_complete_counts": project_complete_counts,
             "top_developers": top_developers,
+            "pv_vs_ess_points": pv_vs_ess_points,
         },
         "filter": {
             "start_date_min_year": int(min_start_year),

@@ -13,6 +13,7 @@ const nextPageBtn = document.getElementById("next-page");
 const pageInfoEl = document.getElementById("page-info");
 const projectCompleteChartEl = document.getElementById("project-complete-chart");
 const topDevelopersChartEl = document.getElementById("top-developers-chart");
+const pvEssScatterChartEl = document.getElementById("pv-ess-scatter-chart");
 
 let isYearSelectorInitialized = false;
 let developerInputDebounceId;
@@ -22,6 +23,7 @@ let currentPage = 1;
 const pageSize = 20;
 let projectCompleteChart;
 let topDevelopersChart;
+let pvEssScatterChart;
 
 function renderTable(columns, rows) {
   thead.innerHTML = "";
@@ -178,6 +180,60 @@ function renderTopDevelopersChart(summary) {
   });
 }
 
+function renderPvEssScatterChart(summary) {
+  if (!pvEssScatterChartEl || typeof window.Chart !== "function") {
+    return;
+  }
+
+  const points = summary?.pv_vs_ess_points ?? [];
+
+  if (pvEssScatterChart) {
+    pvEssScatterChart.data.datasets[0].data = points;
+    pvEssScatterChart.update();
+    return;
+  }
+
+  pvEssScatterChart = new window.Chart(pvEssScatterChartEl, {
+    type: "scatter",
+    data: {
+      datasets: [
+        {
+          label: "Applications",
+          data: points,
+          pointRadius: 3,
+          pointHoverRadius: 4,
+          pointBackgroundColor: "rgba(31, 111, 235, 0.45)",
+        },
+      ],
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          display: false,
+        },
+      },
+      scales: {
+        x: {
+          beginAtZero: true,
+          title: {
+            display: true,
+            text: "PV (kWAC)",
+          },
+        },
+        y: {
+          beginAtZero: true,
+          title: {
+            display: true,
+            text: "ESS (kWAC)",
+          },
+        },
+      },
+    },
+  });
+}
+
 async function loadQueuePreview() {
   const selectedYear = Number.parseInt(startYearFilterEl.value, 10);
   const minStartYear = Number.isNaN(selectedYear) ? 2022 : selectedYear;
@@ -221,6 +277,7 @@ async function loadQueuePreview() {
     renderTable(data.columns, data.rows);
     renderProjectCompleteChart(data.summary);
     renderTopDevelopersChart(data.summary);
+    renderPvEssScatterChart(data.summary);
     currentPage = data.pagination?.page ?? currentPage;
     updatePaginationControls(data.pagination);
     currentDeveloperSuggestions = data.filter?.developer_suggestions ?? [];

@@ -139,6 +139,10 @@ main {
   height: 360px;
 }
 
+.chart-wrap-scatter {
+  height: 380px;
+}
+
 .status {
   padding: 0 1rem 0.75rem;
   color: var(--muted);
