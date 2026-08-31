@@ -71,6 +71,27 @@ main {
   font-size: 0.92rem;
 }
 
+.filter-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0 1rem 0.75rem;
+  color: var(--muted);
+}
+
+.filter-row label {
+  font-size: 0.92rem;
+}
+
+.filter-row select {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 0.35rem 0.5rem;
+  font-size: 0.92rem;
+  background: #fff;
+  color: var(--text);
+}
+
 .status {
   padding: 0 1rem 0.75rem;
   color: var(--muted);

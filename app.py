@@ -4,7 +4,7 @@ import json
 from http import HTTPStatus
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 import pandas as pd
 
@@ -21,17 +21,68 @@ def find_csv_file() -> Path:
     return csv_files[0]
 
 
-def read_preview_rows(limit: int = 10) -> dict:
+def read_preview_rows(limit: int = 10, min_start_year: int = 2022) -> dict:
     csv_path = find_csv_file()
     # Read with pandas, then explicitly use row 3 (index 2) as header.
-    raw = pd.read_csv(csv_path, header=None, dtype=str, encoding="utf-8-sig")
+    raw = pd.read_csv(
+        csv_path,
+        header=None,
+        dtype=str,
+        encoding="utf-8-sig",
+        keep_default_na=False,
+    )
 
-    if len(raw.index) < 3:
+    if len(raw.index) < 1:
         raise ValueError("CSV must contain at least three rows.")
 
-    header = raw.iloc[2].fillna("").astype(str)
-    dataframe = raw.iloc[3:].copy()
+    header = (
+        raw.iloc[0]
+        .fillna("")
+        .astype(str)
+        .str.replace(r"\s+", " ", regex=True)
+        .str.strip()
+    )
+    dataframe = raw.iloc[1:].copy()
     dataframe.columns = header
+
+    dataframe = dataframe.apply(
+        lambda column: column.astype(str).str.replace(r"\s+", " ", regex=True).str.strip()
+    )
+    dataframe = dataframe[dataframe.ne("").any(axis=1)]
+
+    start_date_column = "Start Date"
+    if start_date_column in dataframe.columns:
+        cleaned_start_dates = dataframe[start_date_column].replace("", pd.NA)
+        try:
+            parsed_start_dates = pd.to_datetime(
+                cleaned_start_dates,
+                format="mixed",
+                errors="coerce",
+            )
+        except TypeError:
+            parsed_start_dates = pd.to_datetime(cleaned_start_dates, errors="coerce")
+
+        dataframe["_start_year"] = parsed_start_dates.dt.year
+        available_start_years = sorted(
+            {
+                int(year)
+                for year in dataframe["_start_year"].dropna().astype(int).tolist()
+            }
+        )
+        dataframe = dataframe[
+            dataframe["_start_year"].notna()
+            & (dataframe["_start_year"] >= int(min_start_year))
+        ]
+        dataframe = dataframe.drop(columns=["_start_year"])
+    else:
+        available_start_years = []
+
+    # Defensive: if a repeated header row appears in data, remove it.
+    if not dataframe.empty:
+        first_row = dataframe.iloc[0].astype(str)
+        repeated_header_matches = int((first_row.values == header.values).sum())
+        if repeated_header_matches >= max(3, len(header) // 2):
+            dataframe = dataframe.iloc[1:]
 
     preview = dataframe.head(limit).fillna("")
     columns = [str(column) for column in dataframe.columns.tolist()]
@@ -41,6 +92,11 @@ def read_preview_rows(limit: int = 10) -> dict:
         "source_file": csv_path.name,
         "columns": columns,
         "rows": rows,
+        "filter": {
+            "start_date_min_year": int(min_start_year),
+            "available_start_years": available_start_years,
+            "filtered_row_count": int(len(dataframe.index)),
+        },
     }
 
 
@@ -50,7 +106,15 @@ class QueueHandler(SimpleHTTPRequestHandler):
 
         if parsed_path.path == "/api/queue-preview":
             try:
-                preview = read_preview_rows(limit=10)
+                query = parse_qs(parsed_path.query)
+                min_start_year = 2022
+                if "min_start_year" in query and query["min_start_year"]:
+                    try:
+                        min_start_year = int(query["min_start_year"][0])
+                    except ValueError:
+                        min_start_year = 2022
+
+                preview = read_preview_rows(limit=10, min_start_year=min_start_year)
                 body = json.dumps(preview).encode("utf-8")
                 self.send_response(HTTPStatus.OK)
                 self.send_header("Content-Type", "application/json; charset=utf-8")
